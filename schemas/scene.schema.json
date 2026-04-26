@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-game-engine/schemas/scene.schema.json",
+  "title": "Scene",
+  "description": "AI Game Engine scene file format. This is the canonical, agent-editable representation of a game level.",
+  "type": "object",
+  "required": ["version", "name", "entities"],
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "settings": { "$ref": "#/$defs/SceneSettings" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Asset" }
+    },
+    "entities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Entity" }
+    }
+  },
+  "$defs": {
+    "Vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "SceneSettings": {
+      "type": "object",
+      "properties": {
+        "gravity": { "$ref": "#/$defs/Vec3" },
+        "background": { "type": "string" },
+        "ambientColor": { "type": "string" },
+        "ambientIntensity": { "type": "number" }
+      }
+    },
+    "Asset": {
+      "type": "object",
+      "required": ["id", "kind", "url"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["texture", "model", "audio"] },
+        "url": { "type": "string" }
+      }
+    },
+    "Entity": {
+      "type": "object",
+      "required": ["id", "components"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "parent": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "components": { "$ref": "#/$defs/Components" }
+      }
+    },
+    "Components": {
+      "type": "object",
+      "properties": {
+        "transform": {
+          "type": "object",
+          "properties": {
+            "position": { "$ref": "#/$defs/Vec3" },
+            "rotation": { "$ref": "#/$defs/Vec3" },
+            "scale": { "$ref": "#/$defs/Vec3" }
+          }
+        },
+        "mesh": {
+          "type": "object",
+          "required": ["geometry"],
+          "properties": {
+            "geometry": { "enum": ["box", "sphere", "plane", "cylinder"] },
+            "size": { "type": "array", "items": { "type": "number" } },
+            "material": {
+              "type": "object",
+              "properties": {
+                "color": { "type": "string" },
+                "roughness": { "type": "number" },
+                "metalness": { "type": "number" },
+                "textureAsset": { "type": "string" }
+              }
+            },
+            "castShadow": { "type": "boolean" },
+            "receiveShadow": { "type": "boolean" }
+          }
+        },
+        "light": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["ambient", "directional", "point"] },
+            "color": { "type": "string" },
+            "intensity": { "type": "number" },
+            "distance": { "type": "number" }
+          }
+        },
+        "camera": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["perspective", "orthographic"] },
+            "fov": { "type": "number" },
+            "near": { "type": "number" },
+            "far": { "type": "number" },
+            "active": { "type": "boolean" }
+          }
+        },
+        "rigidBody": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["static", "dynamic", "kinematic"] },
+            "shape": { "enum": ["box", "sphere", "plane", "cylinder"] },
+            "shapeSize": { "type": "array", "items": { "type": "number" } },
+            "mass": { "type": "number", "minimum": 0 },
+            "linearDamping": { "type": "number" },
+            "angularDamping": { "type": "number" },
+            "restitution": { "type": "number" },
+            "friction": { "type": "number" }
+          }
+        },
+        "script": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "params": { "type": "object" }
+          }
+        }
+      }
+    }
+  }
+}

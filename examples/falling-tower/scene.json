@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "name": "Falling Tower",
+  "settings": {
+    "gravity": [0, -9.81, 0],
+    "background": "#0e1626",
+    "ambientColor": "#ffffff",
+    "ambientIntensity": 0.4
+  },
+  "entities": [
+    {
+      "id": "main-camera",
+      "name": "Main Camera",
+      "components": {
+        "transform": { "position": [8, 6, 12], "rotation": [-0.4, 0.55, 0] },
+        "camera": { "type": "perspective", "fov": 60, "active": true }
+      }
+    },
+    {
+      "id": "sun",
+      "name": "Sun",
+      "components": {
+        "transform": { "position": [10, 15, 5] },
+        "light": { "type": "directional", "color": "#ffffff", "intensity": 1.2 }
+      }
+    },
+    {
+      "id": "ambient",
+      "components": { "light": { "type": "ambient", "intensity": 0.4 } }
+    },
+    {
+      "id": "ground",
+      "name": "Ground",
+      "components": {
+        "transform": { "position": [0, -0.5, 0] },
+        "mesh": {
+          "geometry": "box",
+          "size": [40, 1, 40],
+          "material": { "color": "#2a2a2a", "roughness": 0.9 }
+        },
+        "rigidBody": { "type": "static", "friction": 0.6 }
+      }
+    },
+    {
+      "id": "block-0",
+      "components": {
+        "transform": { "position": [0, 1, 0] },
+        "mesh": {
+          "geometry": "box",
+          "size": [1, 1, 1],
+          "material": { "color": "#4ea1ff" }
+        },
+        "rigidBody": { "type": "dynamic", "mass": 1 }
+      }
+    },
+    {
+      "id": "block-1",
+      "components": {
+        "transform": { "position": [0, 2, 0] },
+        "mesh": {
+          "geometry": "box",
+          "size": [1, 1, 1],
+          "material": { "color": "#6cb6ff" }
+        },
+        "rigidBody": { "type": "dynamic", "mass": 1 }
+      }
+    },
+    {
+      "id": "block-2",
+      "components": {
+        "transform": { "position": [0, 3, 0.05] },
+        "mesh": {
+          "geometry": "box",
+          "size": [1, 1, 1],
+          "material": { "color": "#8ec9ff" }
+        },
+        "rigidBody": { "type": "dynamic", "mass": 1 }
+      }
+    },
+    {
+      "id": "block-3",
+      "components": {
+        "transform": { "position": [0.1, 4, -0.05] },
+        "mesh": {
+          "geometry": "box",
+          "size": [1, 1, 1],
+          "material": { "color": "#bcd9ff" }
+        },
+        "rigidBody": { "type": "dynamic", "mass": 1 }
+      }
+    },
+    {
+      "id": "wrecking-ball",
+      "components": {
+        "transform": { "position": [-6, 3, 0] },
+        "mesh": {
+          "geometry": "sphere",
+          "size": [0.8],
+          "material": { "color": "#e06464", "metalness": 0.6 }
+        },
+        "rigidBody": { "type": "dynamic", "mass": 8, "restitution": 0.1 },
+        "script": { "name": "launch", "params": { "vx": 6, "delay": 0.5 } }
+      }
+    }
+  ]
+}
