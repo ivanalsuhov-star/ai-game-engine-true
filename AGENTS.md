@@ -13,14 +13,18 @@ game.
 A scene contains **entities**. Each entity has an `id` (the stable handle you
 use in patches) and a bag of **components** that give it behavior:
 
-| Component   | Purpose                                                  |
-| ----------- | -------------------------------------------------------- |
-| `transform` | position / rotation / scale                              |
-| `mesh`      | what to render (box / sphere / plane / cylinder)         |
-| `light`     | ambient / directional / point                            |
-| `camera`    | perspective / orthographic, mark `active: true` to use   |
-| `rigidBody` | static / dynamic / kinematic — drives physics            |
-| `script`    | named script registered on the engine, plus `params`     |
+| Component   | Purpose                                                              |
+| ----------- | -------------------------------------------------------------------- |
+| `transform` | position / rotation / scale (local if `parent` is set, else world)   |
+| `mesh`      | what to render (`box` / `sphere` / `plane` / `cylinder` / `capsule` / `model`) |
+| `light`     | `ambient` / `directional` / `point` / `hemisphere` / `spot`           |
+| `camera`    | perspective / orthographic, mark `active: true` to use               |
+| `rigidBody` | static / dynamic / kinematic — drives physics. Cannot coexist with `parent`. |
+| `script`    | named script (built-in or registered) plus `params`                  |
+
+A scene also has top-level **`assets`** (textures / models / cubemaps), an
+optional **`ui`** array (HUD overlays drawn above the viewport), and
+**`settings`** for gravity, skybox, fog, and ambient lighting.
 
 Every scene operation goes through `validateScene()` — invalid input is
 rejected with a path-prefixed error message (e.g. `$.entities[2].rigidBody.type: rigidBody.type must be one of static, dynamic, kinematic`).
@@ -80,6 +84,25 @@ import { addEntity, HeadlessEngine, validateScene } from "@aige/engine/headless"
 import { initProject, simulate, resolveProject } from "@aige/agent";
 ```
 
+## Built-in scripts
+
+These scripts are registered automatically on every `Engine` and
+`HeadlessEngine`. Reference them by name in `script.name`; pass options in
+`script.params`.
+
+| Name              | Purpose                                                               | Common params                                                                          |
+| ----------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `spin`            | Constant rotation around an axis                                      | `axis: "x"|"y"|"z"` (def `y`), `speed` rad/s (def `1`)                                  |
+| `bob`             | Sinusoidal position offset from the entity's starting position        | `axis` (def `y`), `amplitude` (def `0.5`), `frequency` Hz (def `1`), `phase`            |
+| `swing`           | Sinusoidal rotation — useful for sword/axe swings                     | `axis` (def `z`), `amplitude` rad (def `0.6`), `frequency`, `phase`                     |
+| `tween-position`  | Linearly interpolate position to `to` over `duration`                 | `from?`, `to`, `duration` s, `loop: "none"|"restart"|"pingpong"`, `delay` s             |
+| `march`           | Move along `direction` at `speed` until `untilDistance`               | `direction` Vec3 (def `[0,0,-1]`), `speed` (def `1`), `untilDistance`, `faceMovement`   |
+| `look-at`         | Rotate to face another entity each tick                               | `targetId` (entity id), `lockY` boolean                                                 |
+| `orbit-camera`    | Cinematic orbit around a world point (or entity)                      | `target?`/`targetId?`, `radius` (def `10`), `height`, `speed` rad/s, `startAngle`       |
+
+Use multiple scripts on the *same* entity by giving each a different child
+entity (parented to the unit) — every entity has at most one `script`.
+
 ## Scene format reference
 
 ```ts
@@ -92,19 +115,72 @@ type Scene = {
     background?: string;                  // CSS color, default "#1a1a1a"
     ambientColor?: string;
     ambientIntensity?: number;
+    /** Sky dome — gradient or cubemap. */
+    skybox?:
+      | { kind: "gradient"; top: string; bottom: string; middle?: string; middleStop?: number }
+      | { kind: "texture"; textureAsset: string };
+    /** Linear or exponential fog. */
+    fog?: { kind?: "linear"|"exp2"; color: string; near?: number; far?: number; density?: number };
   };
-  assets?: { id: string; kind: "texture" | "model" | "audio"; url: string }[];
+  assets?: {
+    id: string;
+    kind: "texture" | "model" | "audio" | "cubemap";
+    url: string;        // for cubemaps: comma-separated +X,-X,+Y,-Y,+Z,-Z
+  }[];
   entities: EntityDef[];
+  /** Optional HUD overlay rendered above the viewport. */
+  ui?: (UILabel | UIHPBar)[];
 };
 
 type EntityDef = {
   id: string;             // unique within the scene; immutable
   name?: string;          // human-readable
-  parent?: string;        // optional parent id
+  parent?: string;        // attaches this entity to another in the scene graph
   tags?: string[];        // free-form, useful for `findByTag()`
   components: ComponentMap;
 };
+
+type UILabel = {
+  id: string; kind: "label";
+  text: string; color?: string; background?: string; size?: number;
+  followEntity?: string;          // track this entity each frame
+  worldPosition?: Vec3;           // or fixed in world
+  screen?: "top"|"bottom"|"top-left"|"top-right"|"bottom-left"|"bottom-right";  // or fixed on screen
+  offset?: [number, number]; visible?: boolean;
+};
+
+type UIHPBar = {
+  id: string; kind: "hpbar";
+  value: number; max: number;
+  color?: string; trackColor?: string; width?: number; label?: string;
+  followEntity?: string; worldPosition?: Vec3;
+  screen?: UILabel["screen"]; offset?: [number, number]; visible?: boolean;
+};
 ```
+
+### Hierarchy & physics
+
+- An entity's `transform` is **local** if it has a `parent`, **world** otherwise.
+- An entity with a `parent` may not have a `rigidBody` — physics simulates only world-space bodies.
+- Use parenting to attach decorations (weapons, banners, hp-bar anchors) to an animated unit so they follow it through scripts.
+
+### Asset loading (GLTF)
+
+```jsonc
+{
+  "assets": [{ "id": "hero", "kind": "model", "url": "/assets/hero.glb" }],
+  "entities": [{
+    "id": "player",
+    "components": {
+      "mesh": { "geometry": "model", "modelAsset": "hero" },
+      "transform": { "position": [0, 0, 0], "scale": [1, 1, 1] }
+    }
+  }]
+}
+```
+
+The renderer fetches GLBs lazily via three.js's `GLTFLoader`. Until the asset
+resolves, an empty Group occupies the slot — `transform` still drives it.
 
 For exact component shapes see
 [`packages/engine/src/scene/types.ts`](./packages/engine/src/scene/types.ts) and

@@ -16,6 +16,10 @@
     "entities": {
       "type": "array",
       "items": { "$ref": "#/$defs/Entity" }
+    },
+    "ui": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/UIElement" }
     }
   },
   "$defs": {
@@ -25,13 +29,49 @@
       "minItems": 3,
       "maxItems": 3
     },
+    "Skybox": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "top", "bottom"],
+          "properties": {
+            "kind": { "const": "gradient" },
+            "top": { "type": "string" },
+            "bottom": { "type": "string" },
+            "middle": { "type": "string" },
+            "middleStop": { "type": "number" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "textureAsset"],
+          "properties": {
+            "kind": { "const": "texture" },
+            "textureAsset": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "Fog": {
+      "type": "object",
+      "required": ["color"],
+      "properties": {
+        "kind": { "enum": ["linear", "exp2"] },
+        "color": { "type": "string" },
+        "near": { "type": "number" },
+        "far": { "type": "number" },
+        "density": { "type": "number" }
+      }
+    },
     "SceneSettings": {
       "type": "object",
       "properties": {
         "gravity": { "$ref": "#/$defs/Vec3" },
         "background": { "type": "string" },
         "ambientColor": { "type": "string" },
-        "ambientIntensity": { "type": "number" }
+        "ambientIntensity": { "type": "number" },
+        "skybox": { "$ref": "#/$defs/Skybox" },
+        "fog": { "$ref": "#/$defs/Fog" }
       }
     },
     "Asset": {
@@ -39,7 +79,7 @@
       "required": ["id", "kind", "url"],
       "properties": {
         "id": { "type": "string" },
-        "kind": { "enum": ["texture", "model", "audio"] },
+        "kind": { "enum": ["texture", "model", "audio", "cubemap"] },
         "url": { "type": "string" }
       }
     },
@@ -69,14 +109,17 @@
           "type": "object",
           "required": ["geometry"],
           "properties": {
-            "geometry": { "enum": ["box", "sphere", "plane", "cylinder"] },
+            "geometry": { "enum": ["box", "sphere", "plane", "cylinder", "capsule", "model"] },
             "size": { "type": "array", "items": { "type": "number" } },
+            "modelAsset": { "type": "string" },
             "material": {
               "type": "object",
               "properties": {
                 "color": { "type": "string" },
                 "roughness": { "type": "number" },
                 "metalness": { "type": "number" },
+                "emissive": { "type": "string" },
+                "emissiveIntensity": { "type": "number" },
                 "textureAsset": { "type": "string" }
               }
             },
@@ -88,10 +131,14 @@
           "type": "object",
           "required": ["type"],
           "properties": {
-            "type": { "enum": ["ambient", "directional", "point"] },
+            "type": { "enum": ["ambient", "directional", "point", "hemisphere", "spot"] },
             "color": { "type": "string" },
             "intensity": { "type": "number" },
-            "distance": { "type": "number" }
+            "distance": { "type": "number" },
+            "angle": { "type": "number" },
+            "penumbra": { "type": "number" },
+            "groundColor": { "type": "string" },
+            "castShadow": { "type": "boolean" }
           }
         },
         "camera": {
@@ -110,7 +157,7 @@
           "required": ["type"],
           "properties": {
             "type": { "enum": ["static", "dynamic", "kinematic"] },
-            "shape": { "enum": ["box", "sphere", "plane", "cylinder"] },
+            "shape": { "enum": ["box", "sphere", "plane", "cylinder", "capsule"] },
             "shapeSize": { "type": "array", "items": { "type": "number" } },
             "mass": { "type": "number", "minimum": 0 },
             "linearDamping": { "type": "number" },
@@ -123,11 +170,54 @@
           "type": "object",
           "required": ["name"],
           "properties": {
-            "name": { "type": "string" },
+            "name": {
+              "type": "string",
+              "description": "One of the built-ins ('spin', 'bob', 'swing', 'tween-position', 'march', 'look-at', 'orbit-camera') or a script registered programmatically."
+            },
             "params": { "type": "object" }
           }
         }
       }
+    },
+    "UIElement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "kind", "text"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "label" },
+            "text": { "type": "string" },
+            "color": { "type": "string" },
+            "background": { "type": "string" },
+            "size": { "type": "number" },
+            "visible": { "type": "boolean" },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "followEntity": { "type": "string" },
+            "worldPosition": { "$ref": "#/$defs/Vec3" },
+            "screen": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "top", "bottom"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "kind", "value", "max"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "hpbar" },
+            "value": { "type": "number" },
+            "max": { "type": "number", "exclusiveMinimum": 0 },
+            "color": { "type": "string" },
+            "trackColor": { "type": "string" },
+            "width": { "type": "number" },
+            "label": { "type": "string" },
+            "visible": { "type": "boolean" },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "followEntity": { "type": "string" },
+            "worldPosition": { "$ref": "#/$defs/Vec3" },
+            "screen": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "top", "bottom"] }
+          }
+        }
+      ]
     }
   }
 }

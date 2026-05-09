@@ -10,11 +10,13 @@ export * from "./ecs/World.js";
 export * from "./ecs/System.js";
 export * from "./physics/PhysicsSystem.js";
 export * from "./scripting/ScriptSystem.js";
+export * from "./scripting/builtins.js";
 export * from "./assets/AssetManager.js";
 
 import { World } from "./ecs/World.js";
 import { PhysicsSystem } from "./physics/PhysicsSystem.js";
 import { ScriptSystem, type ScriptFactory } from "./scripting/ScriptSystem.js";
+import { registerBuiltinScripts } from "./scripting/builtins.js";
 import type { Scene } from "./scene/types.js";
 import { validateScene } from "./scene/validate.js";
 
@@ -32,6 +34,7 @@ export class HeadlessEngine {
     this.world = new World(scene);
     this.physics = new PhysicsSystem(scene.settings?.gravity ?? [0, -9.81, 0]);
     this.scripts = new ScriptSystem();
+    registerBuiltinScripts((n, f) => this.scripts.register(n, f));
     this.scripts.init(this.world);
     this.physics.init(this.world);
   }

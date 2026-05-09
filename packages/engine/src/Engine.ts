@@ -3,6 +3,7 @@ import { World } from "./ecs/World.js";
 import { PhysicsSystem } from "./physics/PhysicsSystem.js";
 import { RenderSystem } from "./render/RenderSystem.js";
 import { ScriptSystem, type ScriptFactory } from "./scripting/ScriptSystem.js";
+import { registerBuiltinScripts } from "./scripting/builtins.js";
 import type { Scene } from "./scene/types.js";
 import { validateScene } from "./scene/validate.js";
 
@@ -36,13 +37,13 @@ export class Engine {
 
     this.physics = new PhysicsSystem(scene.settings?.gravity ?? [0, -9.81, 0]);
     this.scripts = new ScriptSystem();
+    registerBuiltinScripts((n, f) => this.scripts.register(n, f));
     this.render = options.canvas ? new RenderSystem(options.canvas) : null;
 
     this.systems.push(this.scripts, this.physics);
     if (this.render) this.systems.push(this.render);
 
-    if (this.render && scene.settings?.background)
-      this.render.setBackground(scene.settings.background);
+    if (this.render) this.render.applySettings(scene.settings ?? {}, scene.assets ?? []);
 
     for (const s of this.systems) s.init?.(this.world);
   }

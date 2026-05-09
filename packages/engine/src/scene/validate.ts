@@ -1,4 +1,4 @@
-import type { Scene, EntityDef, Vec3 } from "./types.js";
+import type { Scene, EntityDef, UIElement, Vec3 } from "./types.js";
 import { SCENE_VERSION } from "./types.js";
 
 export class SceneValidationError extends Error {
@@ -40,11 +40,16 @@ function checkEntity(e: EntityDef, path: string, ids: Set<string>): void {
     checkVec3(c.transform.scale, `${path}.transform.scale`);
   }
   if (c.mesh) {
-    const allowed = ["box", "sphere", "plane", "cylinder"];
+    const allowed = ["box", "sphere", "plane", "cylinder", "capsule", "model"];
     if (!allowed.includes(c.mesh.geometry))
       throw new SceneValidationError(
         `mesh.geometry must be one of ${allowed.join(", ")}`,
         `${path}.mesh.geometry`,
+      );
+    if (c.mesh.geometry === "model" && typeof c.mesh.modelAsset !== "string")
+      throw new SceneValidationError(
+        "mesh.modelAsset is required when geometry is 'model'",
+        `${path}.mesh.modelAsset`,
       );
   }
   if (c.rigidBody) {
@@ -72,13 +77,44 @@ function checkEntity(e: EntityDef, path: string, ids: Set<string>): void {
       );
   }
   if (c.light) {
-    const allowed = ["ambient", "directional", "point"];
+    const allowed = ["ambient", "directional", "point", "hemisphere", "spot"];
     if (!allowed.includes(c.light.type))
       throw new SceneValidationError(
         `light.type must be one of ${allowed.join(", ")}`,
         `${path}.light.type`,
       );
   }
+
+  if (e.parent !== undefined && c.rigidBody)
+    throw new SceneValidationError(
+      "an entity with a parent cannot also have rigidBody (parent transforms apply only to the visual scene graph)",
+      `${path}.parent`,
+    );
+}
+
+function checkUIElement(u: UIElement, path: string, entityIds: Set<string>): void {
+  if (typeof u.id !== "string" || u.id.length === 0)
+    throw new SceneValidationError("ui.id must be a non-empty string", `${path}.id`);
+  if (u.kind !== "label" && u.kind !== "hpbar")
+    throw new SceneValidationError(
+      "ui.kind must be 'label' or 'hpbar'",
+      `${path}.kind`,
+    );
+  if (u.followEntity !== undefined && !entityIds.has(u.followEntity))
+    throw new SceneValidationError(
+      `ui.followEntity "${u.followEntity}" not found`,
+      `${path}.followEntity`,
+    );
+  if (u.worldPosition !== undefined) checkVec3(u.worldPosition, `${path}.worldPosition`);
+  if (u.kind === "hpbar") {
+    if (typeof u.value !== "number" || typeof u.max !== "number" || u.max <= 0)
+      throw new SceneValidationError(
+        "hpbar requires numeric value and positive max",
+        path,
+      );
+  }
+  if (u.kind === "label" && typeof u.text !== "string")
+    throw new SceneValidationError("label requires text", `${path}.text`);
 }
 
 /**
@@ -112,6 +148,36 @@ export function validateScene(scene: unknown): Scene {
   });
 
   if (s.settings?.gravity) checkVec3(s.settings.gravity, "$.settings.gravity");
+
+  if (s.settings?.skybox) {
+    const sb = s.settings.skybox;
+    if (sb.kind !== "gradient" && sb.kind !== "texture")
+      throw new SceneValidationError(
+        "settings.skybox.kind must be 'gradient' or 'texture'",
+        "$.settings.skybox.kind",
+      );
+    if (sb.kind === "gradient") {
+      if (typeof sb.top !== "string" || typeof sb.bottom !== "string")
+        throw new SceneValidationError(
+          "gradient skybox requires top and bottom color strings",
+          "$.settings.skybox",
+        );
+    }
+  }
+
+  if (s.settings?.fog) {
+    if (typeof s.settings.fog.color !== "string")
+      throw new SceneValidationError(
+        "settings.fog.color must be a string",
+        "$.settings.fog.color",
+      );
+  }
+
+  if (s.ui !== undefined) {
+    if (!Array.isArray(s.ui))
+      throw new SceneValidationError("scene.ui must be an array", "$.ui");
+    s.ui.forEach((u, i) => checkUIElement(u, `$.ui[${i}]`, ids));
+  }
 
   return s as Scene;
 }
