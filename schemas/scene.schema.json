@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-game-engine/schemas/scene.schema.json",
+  "title": "Scene",
+  "description": "AI Game Engine scene file format. This is the canonical, agent-editable representation of a game level.",
+  "type": "object",
+  "required": ["version", "name", "entities"],
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "settings": { "$ref": "#/$defs/SceneSettings" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Asset" }
+    },
+    "entities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Entity" }
+    },
+    "ui": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/UIElement" }
+    }
+  },
+  "$defs": {
+    "Vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "Skybox": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "top", "bottom"],
+          "properties": {
+            "kind": { "const": "gradient" },
+            "top": { "type": "string" },
+            "bottom": { "type": "string" },
+            "middle": { "type": "string" },
+            "middleStop": { "type": "number" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "textureAsset"],
+          "properties": {
+            "kind": { "const": "texture" },
+            "textureAsset": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "Fog": {
+      "type": "object",
+      "required": ["color"],
+      "properties": {
+        "kind": { "enum": ["linear", "exp2"] },
+        "color": { "type": "string" },
+        "near": { "type": "number" },
+        "far": { "type": "number" },
+        "density": { "type": "number" }
+      }
+    },
+    "SceneSettings": {
+      "type": "object",
+      "properties": {
+        "gravity": { "$ref": "#/$defs/Vec3" },
+        "background": { "type": "string" },
+        "ambientColor": { "type": "string" },
+        "ambientIntensity": { "type": "number" },
+        "skybox": { "$ref": "#/$defs/Skybox" },
+        "fog": { "$ref": "#/$defs/Fog" }
+      }
+    },
+    "Asset": {
+      "type": "object",
+      "required": ["id", "kind", "url"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["texture", "model", "audio", "cubemap"] },
+        "url": { "type": "string" }
+      }
+    },
+    "Entity": {
+      "type": "object",
+      "required": ["id", "components"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "parent": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "components": { "$ref": "#/$defs/Components" }
+      }
+    },
+    "Components": {
+      "type": "object",
+      "properties": {
+        "transform": {
+          "type": "object",
+          "properties": {
+            "position": { "$ref": "#/$defs/Vec3" },
+            "rotation": { "$ref": "#/$defs/Vec3" },
+            "scale": { "$ref": "#/$defs/Vec3" }
+          }
+        },
+        "mesh": {
+          "type": "object",
+          "required": ["geometry"],
+          "properties": {
+            "geometry": { "enum": ["box", "sphere", "plane", "cylinder", "capsule", "model"] },
+            "size": { "type": "array", "items": { "type": "number" } },
+            "modelAsset": { "type": "string" },
+            "material": {
+              "type": "object",
+              "properties": {
+                "color": { "type": "string" },
+                "roughness": { "type": "number" },
+                "metalness": { "type": "number" },
+                "emissive": { "type": "string" },
+                "emissiveIntensity": { "type": "number" },
+                "textureAsset": { "type": "string" }
+              }
+            },
+            "castShadow": { "type": "boolean" },
+            "receiveShadow": { "type": "boolean" }
+          }
+        },
+        "light": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["ambient", "directional", "point", "hemisphere", "spot"] },
+            "color": { "type": "string" },
+            "intensity": { "type": "number" },
+            "distance": { "type": "number" },
+            "angle": { "type": "number" },
+            "penumbra": { "type": "number" },
+            "groundColor": { "type": "string" },
+            "castShadow": { "type": "boolean" }
+          }
+        },
+        "camera": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["perspective", "orthographic"] },
+            "fov": { "type": "number" },
+            "near": { "type": "number" },
+            "far": { "type": "number" },
+            "active": { "type": "boolean" }
+          }
+        },
+        "rigidBody": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["static", "dynamic", "kinematic"] },
+            "shape": { "enum": ["box", "sphere", "plane", "cylinder", "capsule"] },
+            "shapeSize": { "type": "array", "items": { "type": "number" } },
+            "mass": { "type": "number", "minimum": 0 },
+            "linearDamping": { "type": "number" },
+            "angularDamping": { "type": "number" },
+            "restitution": { "type": "number" },
+            "friction": { "type": "number" }
+          }
+        },
+        "script": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "One of the built-ins ('spin', 'bob', 'swing', 'tween-position', 'march', 'look-at', 'orbit-camera') or a script registered programmatically."
+            },
+            "params": { "type": "object" }
+          }
+        }
+      }
+    },
+    "UIElement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "kind", "text"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "label" },
+            "text": { "type": "string" },
+            "color": { "type": "string" },
+            "background": { "type": "string" },
+            "size": { "type": "number" },
+            "visible": { "type": "boolean" },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "followEntity": { "type": "string" },
+            "worldPosition": { "$ref": "#/$defs/Vec3" },
+            "screen": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "top", "bottom"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "kind", "value", "max"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "hpbar" },
+            "value": { "type": "number" },
+            "max": { "type": "number", "exclusiveMinimum": 0 },
+            "color": { "type": "string" },
+            "trackColor": { "type": "string" },
+            "width": { "type": "number" },
+            "label": { "type": "string" },
+            "visible": { "type": "boolean" },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "followEntity": { "type": "string" },
+            "worldPosition": { "$ref": "#/$defs/Vec3" },
+            "screen": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "top", "bottom"] }
+          }
+        }
+      ]
+    }
+  }
+}
